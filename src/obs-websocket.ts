@@ -12,6 +12,17 @@ function sha256Base64(value: string): string {
   return crypto.createHash("sha256").update(value).digest("base64");
 }
 
+/** Default per-request timeout for obs-websocket requests, in milliseconds. */
+export const DEFAULT_REQUEST_TIMEOUT_MS = 8000;
+
+/** obs-websocket v5 close code for a failed Identify authentication. */
+const OBS_CLOSE_AUTHENTICATION_FAILED = 4009;
+
+export interface ObsWebSocketConnectOptions {
+  /** Per-request timeout in milliseconds (default {@link DEFAULT_REQUEST_TIMEOUT_MS}). */
+  requestTimeoutMs?: number;
+}
+
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "::1", "[::1]", "localhost"]);
 const PRINTABLE_TOKEN_RE = /^[\x21-\x7e]{1,256}$/;
 
@@ -28,29 +39,54 @@ export function normalizeLoopbackHost(host: string): string {
 
 export class ObsWebSocketClient {
   private readonly socket: WebSocket;
+  private readonly requestTimeoutMs: number;
   private readonly pending = new Map<string, PendingRequest>();
   private nextRequestId = 1;
 
-  private constructor(socket: WebSocket) {
+  private constructor(socket: WebSocket, requestTimeoutMs: number) {
     this.socket = socket;
+    this.requestTimeoutMs = requestTimeoutMs;
   }
 
-  static async connect(host: string, config: ObsWebSocketConfig, timeoutMs = 5000): Promise<ObsWebSocketClient> {
+  static async connect(
+    host: string,
+    config: ObsWebSocketConfig,
+    timeoutMs = 5000,
+    options: ObsWebSocketConnectOptions = {},
+  ): Promise<ObsWebSocketClient> {
+    const requestTimeoutMs = options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+    if (!Number.isFinite(requestTimeoutMs) || requestTimeoutMs <= 0) {
+      throw new Error(`Invalid OBS WebSocket request timeout: ${String(options.requestTimeoutMs)}`);
+    }
     if (!config.server_enabled) throw new Error("OBS WebSocket server is disabled");
     if (!isValidPort(config.server_port)) throw new Error(`Invalid OBS WebSocket server_port: ${String(config.server_port)}`);
     if (config.auth_required && !config.server_password) throw new Error("OBS WebSocket authentication is enabled but no password is configured");
 
     const normalizedHost = normalizeLoopbackHost(host);
     const socket = new WebSocket(`ws://${normalizedHost}:${config.server_port}`);
-    const client = new ObsWebSocketClient(socket);
+    const client = new ObsWebSocketClient(socket, requestTimeoutMs);
     await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("Timed out identifying with OBS WebSocket")), timeoutMs);
+      let settled = false;
+      // Every identify failure (timeout, auth close, transport error, protocol
+      // error) rejects once and closes the socket so no half-open handle leaks
+      // and keeps the CLI process alive.
       const fail = (error: Error) => {
+        if (settled) return;
+        settled = true;
         clearTimeout(timer);
         reject(error);
+        try {
+          if (socket.readyState !== WebSocket.CLOSED && socket.readyState !== WebSocket.CLOSING) socket.close();
+        } catch {
+          // Closing a socket that never opened can throw; the identify already failed.
+        }
       };
+      const timer = setTimeout(() => fail(new Error("Timed out identifying with OBS WebSocket")), timeoutMs);
 
       socket.onerror = () => fail(new Error(`Could not connect to OBS WebSocket on ${normalizedHost}:${config.server_port}`));
+      socket.onclose = (event) => fail(new Error(event.code === OBS_CLOSE_AUTHENTICATION_FAILED
+        ? `OBS WebSocket authentication failed (${OBS_CLOSE_AUTHENTICATION_FAILED}): check the server password in Tools > WebSocket Server Settings`
+        : `OBS WebSocket closed during identify (code ${event.code}${event.reason ? `: ${event.reason}` : ""})`));
       socket.onmessage = (event) => {
         try {
           const message = JSON.parse(String(event.data)) as { op: number; d: JsonObject };
@@ -58,7 +94,6 @@ export class ObsWebSocketClient {
             const offeredRpcVersion = Number(message.d.rpcVersion);
             if (!Number.isFinite(offeredRpcVersion) || offeredRpcVersion < 1) {
               fail(new Error(`OBS WebSocket does not offer supported RPC version 1 (offered ${String(message.d.rpcVersion)})`));
-              socket.close();
               return;
             }
             const identification: JsonObject = { rpcVersion: 1, eventSubscriptions: 0 };
@@ -68,7 +103,6 @@ export class ObsWebSocketClient {
               const challenge = typeof authentication.challenge === "string" ? authentication.challenge : "";
               if (!PRINTABLE_TOKEN_RE.test(salt) || !PRINTABLE_TOKEN_RE.test(challenge)) {
                 fail(new Error("OBS WebSocket offered malformed authentication salt or challenge"));
-                socket.close();
                 return;
               }
               const secret = sha256Base64(`${config.server_password}${salt}`);
@@ -81,9 +115,10 @@ export class ObsWebSocketClient {
             const negotiatedRpcVersion = Number(message.d.negotiatedRpcVersion);
             if (negotiatedRpcVersion !== 1) {
               fail(new Error(`OBS WebSocket negotiated unsupported RPC version ${String(message.d.negotiatedRpcVersion)}`));
-              socket.close();
               return;
             }
+            if (settled) return;
+            settled = true;
             clearTimeout(timer);
             socket.onerror = () => client.rejectPending(new Error("OBS WebSocket transport error"));
             socket.onclose = () => client.rejectPending(new Error("OBS WebSocket closed before pending requests completed"));
@@ -105,7 +140,7 @@ export class ObsWebSocketClient {
       const timer = setTimeout(() => {
         this.pending.delete(requestId);
         reject(new Error(`${requestType} timed out`));
-      }, 8000);
+      }, this.requestTimeoutMs);
       this.pending.set(requestId, {
         resolve: (value) => resolve(value as T),
         reject,

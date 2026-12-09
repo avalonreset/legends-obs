@@ -59,27 +59,32 @@ test("wrong password is rejected by the server (4009) and connect fails closed",
   await withServer({ password: "right-password" }, async (server) => {
     await assert.rejects(
       ObsWebSocketClient.connect("127.0.0.1", server.wsConfig({ server_password: "wrong-password" }), 400),
-      /Timed out identifying with OBS WebSocket|closed|authentication/i,
+      /OBS WebSocket authentication failed \(4009\)/,
     );
     assert.deepEqual(server.closeCodesSent, [4009]);
     assert.equal(server.requests.length, 0, "no request may be sent after a failed identify");
   });
 });
 
-test(
-  "wrong password surfaces a specific authentication error instead of the identify timeout",
-  { todo: "OWNER STEP 1: connect() has no onclose handler during identify, so a 4009 close waits out timeoutMs" },
-  async () => {
-    await withServer({ password: "right-password" }, async (server) => {
-      const started = Date.now();
-      await assert.rejects(
-        ObsWebSocketClient.connect("127.0.0.1", server.wsConfig({ server_password: "wrong-password" }), 2_000),
-        /auth|4009|closed/i,
-      );
-      assert.ok(Date.now() - started < 1_000, "auth failure should not wait for the identify timeout");
-    });
-  },
-);
+test("wrong password surfaces a specific authentication error instead of the identify timeout", async () => {
+  await withServer({ password: "right-password" }, async (server) => {
+    const started = Date.now();
+    await assert.rejects(
+      ObsWebSocketClient.connect("127.0.0.1", server.wsConfig({ server_password: "wrong-password" }), 2_000),
+      /OBS WebSocket authentication failed \(4009\)/,
+    );
+    assert.ok(Date.now() - started < 1_000, "auth failure should not wait for the identify timeout");
+  });
+});
+
+test("wrong password error never echoes the configured password", async () => {
+  await withServer({ password: "right-password" }, async (server) => {
+    await assert.rejects(
+      ObsWebSocketClient.connect("127.0.0.1", server.wsConfig({ server_password: "wrong-password" }), 2_000),
+      (error: Error) => !error.message.includes("wrong-password") && !error.message.includes("right-password"),
+    );
+  });
+});
 
 test("auth_required without a configured password is refused before any socket opens", async () => {
   await withServer({ password: "set-on-server" }, async (server) => {
@@ -95,7 +100,7 @@ test("server password challenge is ignored when auth is not required by config",
   await withServer({ password: "server-only" }, async (server) => {
     await assert.rejects(
       ObsWebSocketClient.connect("127.0.0.1", server.wsConfig({ auth_required: false, server_password: undefined }), 400),
-      /Timed out identifying/,
+      /OBS WebSocket authentication failed \(4009\)/,
     );
     assert.equal(server.identifyMessages[0].authentication, undefined, "no auth string sent without config consent");
     assert.deepEqual(server.closeCodesSent, [4009]);
@@ -143,17 +148,40 @@ test("silent server (no Hello) times out the identify window", async () => {
   });
 });
 
-test(
-  "identify timeout closes the half-open socket",
-  { todo: "OWNER STEP 2: connect() rejects on timeout but leaves the WebSocket open (leaked handle)" },
-  async () => {
-    await withServer({ silent: true }, async (server) => {
-      await assert.rejects(ObsWebSocketClient.connect("127.0.0.1", server.wsConfig(), 150), /Timed out/);
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      assert.equal(server.openConnections, 0);
-    });
-  },
-);
+test("identify timeout closes the half-open socket", async () => {
+  await withServer({ silent: true }, async (server) => {
+    await assert.rejects(ObsWebSocketClient.connect("127.0.0.1", server.wsConfig(), 150), /Timed out/);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(server.openConnections, 0);
+  });
+});
+
+test("per-request timeout is injectable and rejects a slow request without breaking the client", async () => {
+  await withServer({ delays: { GetStats: 500 } }, async (server) => {
+    const client = await ObsWebSocketClient.connect("127.0.0.1", server.wsConfig(), 2_000, { requestTimeoutMs: 100 });
+    try {
+      const started = Date.now();
+      await assert.rejects(client.request("GetStats"), /GetStats timed out/);
+      assert.ok(Date.now() - started < 400, "injected request timeout must fire well before the 8 s default");
+      const version = await client.request("GetVersion");
+      assert.equal(typeof version.obsWebSocketVersion, "string", "client stays usable after a request timeout");
+    } finally {
+      await client.close();
+    }
+  });
+});
+
+test("invalid injected request timeout is refused before any socket opens", async () => {
+  await withServer({}, async (server) => {
+    for (const requestTimeoutMs of [0, -1, Number.NaN]) {
+      await assert.rejects(
+        ObsWebSocketClient.connect("127.0.0.1", server.wsConfig(), 2_000, { requestTimeoutMs }),
+        /Invalid OBS WebSocket request timeout/,
+      );
+    }
+    assert.equal(server.connectionAttempts, 0);
+  });
+});
 
 test("connection refused reports the loopback host and port", async () => {
   const port = await freePort();
@@ -274,7 +302,7 @@ test("reconnect after OBS restarts on the same port with new auth", async () => 
   try {
     await assert.rejects(
       ObsWebSocketClient.connect("127.0.0.1", { server_enabled: true, server_port: port, auth_required: false }, 300),
-      /Timed out identifying/,
+      /OBS WebSocket authentication failed \(4009\)/,
     );
     const fresh = await ObsWebSocketClient.connect("127.0.0.1", restarted.wsConfig());
     assert.equal((await fresh.request("GetRecordStatus")).outputActive, false);
