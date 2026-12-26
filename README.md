@@ -11,6 +11,8 @@
 [![commands](https://img.shields.io/badge/commands-36%20guarded%20routes-000000?style=flat-square&labelColor=000000&color=ff0000)](src/manifest.ts)
 [![license](https://img.shields.io/github/license/avalonreset/legends-obs?label=license&style=flat-square&labelColor=000000&color=666666)](LICENSE)
 
+[![CTO Legends Module](https://img.shields.io/badge/cto--legends-module%20spec%20%26%20handoff-ff0000?style=flat-square&labelColor=000000)](https://cto-legends.com/modules/legends-obs) **Live module spec & agent handoff:** [cto-legends.com/modules/legends-obs](https://cto-legends.com/modules/legends-obs) | **Free AI readiness grader:** [cto-legends.com/grade](https://cto-legends.com/grade)
+
 **OBS Studio WebSocket v5 control, audio filter chain preflight, encoder profile guard, window-aware scene switcher, and FFprobe recording verification CLI (`legends-obs` / `lobs`) for coding agents on Windows: audit live scenes, sources, filters, encoders, and audio tracks, diff against your last-known-good SHA-256 ledger, apply idle-only profile updates with automatic rollback, and prove every recording on disk before a long take.**
 
 ![Agent Handoff](assets/cards/r1/slot-1-agent-handoff.svg)
