@@ -29,7 +29,11 @@ function check(name: string, ok: boolean, detail: unknown, required = true): Jso
   return { name, ok, required, detail: (detail === undefined ? null : detail) as JsonValue };
 }
 
-export async function runDoctor(config: KitConfig): Promise<JsonObject> {
+export interface DoctorOptions {
+  offline?: boolean;
+}
+
+export async function runDoctor(config: KitConfig, options: DoctorOptions = {}): Promise<JsonObject> {
   const checks: JsonObject[] = [];
   const nodeMajor = Number(process.versions.node.split(".")[0]);
   checks.push(check("node", nodeMajor >= 22, process.version));
@@ -66,7 +70,9 @@ export async function runDoctor(config: KitConfig): Promise<JsonObject> {
   }
 
   let client: ObsWebSocketClient | null = null;
-  if (wsConfig?.server_enabled) {
+  if (options.offline === true) {
+    checks.push(check("authenticated-control", true, "Skipped live WebSocket probe (--offline).", false));
+  } else if (wsConfig?.server_enabled) {
     try {
       client = await ObsWebSocketClient.connect(config.host, wsConfig);
       const [version, stats, recording, filterKindsResponse] = await Promise.all([

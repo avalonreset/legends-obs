@@ -55,6 +55,9 @@ export class ObsWebSocketClient {
     options: ObsWebSocketConnectOptions = {},
   ): Promise<ObsWebSocketClient> {
     const requestTimeoutMs = options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+      throw new Error(`Invalid OBS WebSocket identify timeout: ${String(timeoutMs)}`);
+    }
     if (!Number.isFinite(requestTimeoutMs) || requestTimeoutMs <= 0) {
       throw new Error(`Invalid OBS WebSocket request timeout: ${String(options.requestTimeoutMs)}`);
     }
@@ -146,7 +149,13 @@ export class ObsWebSocketClient {
         reject,
         timer,
       });
-      this.socket.send(JSON.stringify({ op: 6, d: { requestType, requestId, requestData } }));
+      try {
+        this.socket.send(JSON.stringify({ op: 6, d: { requestType, requestId, requestData } }));
+      } catch (error) {
+        this.pending.delete(requestId);
+        clearTimeout(timer);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      }
     });
   }
 
@@ -163,23 +172,24 @@ export class ObsWebSocketClient {
   }
 
   private handleMessage(raw: string): void {
-    let message: { op: number; d: JsonObject };
+    let message: { op?: unknown; d?: unknown } | null;
     try {
-      message = JSON.parse(raw) as { op: number; d: JsonObject };
+      message = JSON.parse(raw) as { op?: unknown; d?: unknown } | null;
     } catch {
       return;
     }
-    if (message.op !== 7) return;
-    const requestId = String(message.d.requestId);
+    if (!message || typeof message !== "object" || message.op !== 7 || !message.d || typeof message.d !== "object") return;
+    const d = message.d as JsonObject;
+    const requestId = String(d.requestId);
     const pending = this.pending.get(requestId);
     if (!pending) return;
     this.pending.delete(requestId);
     clearTimeout(pending.timer);
-    const status = message.d.requestStatus as JsonObject;
+    const status = (d.requestStatus && typeof d.requestStatus === "object" ? d.requestStatus : {}) as JsonObject;
     if (status.result === true) {
-      pending.resolve((message.d.responseData as JsonObject | undefined) ?? {});
+      pending.resolve((d.responseData as JsonObject | undefined) ?? {});
     } else {
-      pending.reject(new Error(`${String(message.d.requestType)} failed (${String(status.code)}): ${String(status.comment ?? "unknown error")}`));
+      pending.reject(new Error(`${String(d.requestType)} failed (${String(status.code ?? "unknown")}): ${String(status.comment ?? "unknown error")}`));
     }
   }
 

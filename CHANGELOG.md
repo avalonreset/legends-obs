@@ -1,11 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.1.8 - 2026-12-26
 
 - Fix: a wrong OBS WebSocket password (close code `4009` during identify) now fails at once with `OBS WebSocket authentication failed (4009)` instead of waiting out the identify timeout and reporting `Timed out identifying with OBS WebSocket`. Other closes during identify report their close code.
 - Fix: every identify failure, including the timeout against a hung OBS that never sends Hello, now closes the WebSocket so no half-open handle keeps the CLI process alive.
-- `ObsWebSocketClient.connect()` accepts an optional 4th argument `{ requestTimeoutMs }` (default `DEFAULT_REQUEST_TIMEOUT_MS` = 8000 ms, unchanged behaviour).
-- Tests: hermetic fake obs-websocket v5 server with wire, doctor, CLI and scene/source coverage (120 tests).
+- `ObsWebSocketClient.connect()` accepts an optional 4th argument `{ requestTimeoutMs }` (default `DEFAULT_REQUEST_TIMEOUT_MS` = 8000 ms, unchanged behaviour), validates `timeoutMs`, guards `send()` failures and malformed `op: 7` frames, and `doctor --offline` skips live WebSocket probes.
+- Sync vendored `cto-legends` router skill pin (`ff90a8bd2348`) and rebuild tracked `dist/` runtime artifacts.
+- Tests: hermetic fake obs-websocket v5 server with wire, doctor, CLI and scene/source coverage.
 
 ## 0.1.7 - 2026-11-22
 

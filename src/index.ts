@@ -88,7 +88,7 @@ async function main(): Promise<void> {
       output(buildAgentContext(), args);
       return;
     case "doctor": {
-      const result = await runDoctor(config);
+      const result = await runDoctor(config, { offline: flagBool(args, "offline") });
       output(result, args);
       if (result.ok !== true) process.exitCode = 1;
       return;

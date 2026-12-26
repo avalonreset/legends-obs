@@ -61,6 +61,8 @@ export interface FakeObsOptions {
   helloAuthentication?: Json;
   /** Never send Hello (simulates a hung OBS). */
   silent?: boolean;
+  /** Close with this code and reason as soon as Identify arrives. */
+  closeOnIdentify?: { code: number; reason: string };
   /** Bind to this port (for restart-on-same-port tests). */
   port?: number;
   /** Per-request delay in ms (to force out-of-order responses). */
@@ -417,6 +419,10 @@ export class FakeObsServer {
     const message = JSON.parse(text) as { op: number; d: Json };
     if (message.op === 1) {
       this.identifyMessages.push(message.d);
+      if (this.options.closeOnIdentify) {
+        this.closeWith(connection, this.options.closeOnIdentify.code, this.options.closeOnIdentify.reason);
+        return;
+      }
       if (this.options.password) {
         const secret = sha256Base64(`${this.options.password}${this.salt}`);
         const expected = sha256Base64(`${secret}${this.challenge}`);

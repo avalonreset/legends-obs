@@ -86,6 +86,31 @@ test("wrong password error never echoes the configured password", async () => {
   });
 });
 
+test("invalid identify timeout is refused before opening any socket", async () => {
+  await withServer({}, async (server) => {
+    await assert.rejects(
+      ObsWebSocketClient.connect("127.0.0.1", server.wsConfig(), 0),
+      /Invalid OBS WebSocket identify timeout/,
+    );
+    await assert.rejects(
+      ObsWebSocketClient.connect("127.0.0.1", server.wsConfig(), Number.NaN),
+      /Invalid OBS WebSocket identify timeout/,
+    );
+    assert.equal(server.connectionAttempts, 0);
+  });
+});
+
+test("non-4009 close during identify reports close code and reason", async () => {
+  await withServer({
+    closeOnIdentify: { code: 4000, reason: "Unsupported" },
+  }, async (server) => {
+    await assert.rejects(
+      ObsWebSocketClient.connect("127.0.0.1", server.wsConfig(), 1_000),
+      /closed during identify \(code 4000: Unsupported\)/,
+    );
+  });
+});
+
 test("auth_required without a configured password is refused before any socket opens", async () => {
   await withServer({ password: "set-on-server" }, async (server) => {
     await assert.rejects(

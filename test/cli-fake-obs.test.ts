@@ -114,6 +114,10 @@ test("CLI record:start without --confirm is a preview even when dry-run is off",
   });
 });
 
+function diskReceiptPath(env: FakeObsEnv, reportedPath: unknown): string {
+  return path.join(env.stateDir, "receipts", path.basename(String(reportedPath)));
+}
+
 test("CLI record:start starts, waits for active readback and writes a receipt", async () => {
   await withFake({}, async (server, env) => {
     const result = await runCli(env, ["record:start", "--confirm"], LIVE);
@@ -123,7 +127,7 @@ test("CLI record:start starts, waits for active readback and writes a receipt", 
     const types = server.requestTypes();
     assert.ok(types.indexOf("StartRecord") > types.indexOf("GetStreamStatus"), "idle check precedes StartRecord");
     assert.ok(types.lastIndexOf("GetRecordStatus") > types.indexOf("StartRecord"), "active state is read back");
-    const receipt = JSON.parse(await readFile(String(result.json?.receiptPath), "utf8")) as Record<string, unknown>;
+    const receipt = JSON.parse(await readFile(diskReceiptPath(env, result.json?.receiptPath), "utf8")) as Record<string, unknown>;
     assert.equal(receipt.command, "record:start");
     assert.equal((receipt.status as Record<string, unknown>).outputActive, true);
   });
@@ -187,7 +191,7 @@ test("CLI record:stop returns the OBS output path and records it in the receipt"
     const result = await runCli(env, ["record:stop", "--confirm"], LIVE);
     assert.equal(result.code, 0, result.stderr);
     assert.equal(server.state.recording, false);
-    const receipt = JSON.parse(await readFile(String(result.json?.receiptPath), "utf8")) as Record<string, unknown>;
+    const receipt = JSON.parse(await readFile(diskReceiptPath(env, result.json?.receiptPath), "utf8")) as Record<string, unknown>;
     assert.equal(receipt.command, "record:stop");
     // Both stdout and receipt go through the same redactor; on Windows a C:\Users\<name> prefix becomes %USERPROFILE%.
     assert.equal(receipt.outputPath, result.json?.outputPath);
@@ -201,7 +205,7 @@ test("CLI record:stop redacts the Windows user profile from output paths", async
     assert.equal(result.code, 0, result.stderr);
     assert.equal(result.json?.outputPath, "%USERPROFILE%\\Videos\\take-01.mkv");
     assert.equal(result.stdout.includes("someone"), false);
-    const receipt = await readFile(String(result.json?.receiptPath), "utf8");
+    const receipt = await readFile(diskReceiptPath(env, result.json?.receiptPath), "utf8");
     assert.equal(receipt.includes("someone"), false, "receipt is redacted too");
   });
 });
@@ -220,7 +224,10 @@ test("CLI live command fails closed with a clear error when OBS is down", async 
 });
 
 test("CLI doctor exits 0 on a healthy fake and 1 when auth is missing", async () => {
-  await withFake({}, async (_server, env) => {
+  await withFake({}, async (server, env) => {
+    const offline = await runCli(env, ["doctor", "--offline"]);
+    assert.equal(offline.code, 0, offline.stderr);
+    assert.equal(server.connectionAttempts, 0, "doctor --offline opens zero sockets");
     const ok = await runCli(env, ["doctor"]);
     assert.equal(ok.code, 0, ok.stderr);
     assert.equal(ok.json?.hardGate, "pass");

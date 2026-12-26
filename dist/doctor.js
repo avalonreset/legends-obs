@@ -19,7 +19,7 @@ async function commandVersion(command) {
 function check(name, ok, detail, required = true) {
     return { name, ok, required, detail: (detail === undefined ? null : detail) };
 }
-export async function runDoctor(config) {
+export async function runDoctor(config, options = {}) {
     const checks = [];
     const nodeMajor = Number(process.versions.node.split(".")[0]);
     checks.push(check("node", nodeMajor >= 22, process.version));
@@ -54,7 +54,10 @@ export async function runDoctor(config) {
         checks.push(check("settings-ledger", false, error instanceof Error ? error.message : String(error), false));
     }
     let client = null;
-    if (wsConfig?.server_enabled) {
+    if (options.offline === true) {
+        checks.push(check("authenticated-control", true, "Skipped live WebSocket probe (--offline).", false));
+    }
+    else if (wsConfig?.server_enabled) {
         try {
             client = await ObsWebSocketClient.connect(config.host, wsConfig);
             const [version, stats, recording, filterKindsResponse] = await Promise.all([
