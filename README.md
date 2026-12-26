@@ -11,7 +11,7 @@
 [![commands](https://img.shields.io/badge/commands-36%20guarded%20routes-000000?style=flat-square&labelColor=000000&color=ff0000)](src/manifest.ts)
 [![license](https://img.shields.io/github/license/avalonreset/legends-obs?label=license&style=flat-square&labelColor=000000&color=666666)](LICENSE)
 
-[![CTO Legends Module](https://img.shields.io/badge/cto--legends-module%20spec%20%26%20handoff-ff0000?style=flat-square&labelColor=000000)](https://cto-legends.com/modules/legends-obs) **Live module spec & agent handoff:** [cto-legends.com/modules/legends-obs](https://cto-legends.com/modules/legends-obs) | **Free AI readiness grader:** [cto-legends.com/grade](https://cto-legends.com/grade)
+[![cto-legends module](https://img.shields.io/badge/cto--legends-module%20spec%20%26%20handoff-ff0000?style=flat-square&labelColor=000000)](https://cto-legends.com/modules/legends-obs) **Live module spec & agent handoff:** [cto-legends.com/modules/legends-obs](https://cto-legends.com/modules/legends-obs) | **Free AI readiness grader:** [cto-legends.com/grade](https://cto-legends.com/grade)
 
 **OBS Studio WebSocket v5 control, audio filter chain preflight, encoder profile guard, window-aware scene switcher, and FFprobe recording verification CLI (`legends-obs` / `lobs`) for coding agents on Windows: audit live scenes, sources, filters, encoders, and audio tracks, diff against your last-known-good SHA-256 ledger, apply idle-only profile updates with automatic rollback, and prove every recording on disk before a long take.**
 
@@ -191,7 +191,7 @@ MIT License for the core CLI and documentation; see [LICENSE](LICENSE) and [NOTI
 
 Paste the [agent handoff block](#top) at the top of this page into your coding agent, let it wire the `cto-legends` router skill, and speak your task in plain English.
 
-Running a company and not a terminal? Founders and operators who want this way of working applied directly to their own business stack have one route: message Avalon Reset at [cto-legends.com/dm](https://cto-legends.com/dm) or start with a 48-hour diagnostic at [cto-legends.com/home#home-offer](https://cto-legends.com/home#home-offer). The desk is async, so the conversation starts the moment you write and nobody forces you onto a sales call.
+Running a company and not a terminal? Founders and operators who want this way of working applied directly to their own business stack have one route: message Avalon Reset at [cto-legends.com/dm](https://cto-legends.com/dm). The desk is async, so the conversation starts the moment you write and nobody forces you onto a sales call.
 
 <p align="center"><a href="https://cto-legends.com/dm"><img src="assets/cards/r1/slot-7-message-avalon-reset.svg" width="100%" alt="Want this way of working applied to your own stack? Message Avalon Reset at cto-legends.com/dm"></a></p>
 
@@ -199,5 +199,5 @@ Running a company and not a terminal? Founders and operators who want this way o
 
 **Specification & benchmarks on cto-legends.com:**
 - **Module specification & architecture matrix:** [cto-legends.com/modules/legends-obs](https://cto-legends.com/modules/legends-obs)
-- **Related engineering dispatches:** [How to Choose MCP vs CLI Tools Without Context Bloat](https://cto-legends.com/blog?post=mcp-vs-cli) · [Routing Cursor vs Claude Code by Blast Radius and Cost](https://cto-legends.com/blog?post=cursor-vs-claude-code) · [The 60-Minute AI Visibility Audit and Fix Scorecard](https://cto-legends.com/blog?post=ai-visibility-audit)
-- **Ecosystem hub:** [cto-legends.com/home](https://cto-legends.com/home)
+- **Related engineering dispatches:** [How to Choose MCP vs CLI Tools Without Context Bloat](https://cto-legends.com/blog/mcp-vs-cli) · [Routing Cursor vs Claude Code by Blast Radius and Cost](https://cto-legends.com/blog/cursor-vs-claude-code) · [The 60-Minute AI Visibility Audit and Fix Scorecard](https://cto-legends.com/blog/ai-visibility-audit)
+- **Ecosystem hub:** [cto-legends.com](https://cto-legends.com/)
