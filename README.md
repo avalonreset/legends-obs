@@ -1,6 +1,4 @@
-<a name="banner"></a>
-<a name="legends-obs"></a>
-<a name="legends-obs-kit"></a>
+<a name="banner"></a><a name="legends-obs"></a><a name="legends-obs-kit"></a>
 
 # ![legends-obs](assets/banner.webp)
 
